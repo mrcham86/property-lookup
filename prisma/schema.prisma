@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// V1: Address-only lookups
+model LookupJob {
+  id                 String   @id @default(uuid())
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  // Input data
+  inputAddressRaw    String
+  inputAddressNorm   String
+
+  // Resolved location from geocoder
+  state              String?
+  countyName         String?
+  countyFips         String?
+
+  // Job status: pending | running | records_found | not_found | needs_review | error
+  status             String   @default("pending")
+  errorCode          String?
+  errorMessage       String?
+
+  // Result candidates (stored as JSON string)
+  candidatesJson     String?
+
+  // Caching by normalized address hash
+  cacheKey           String   @unique
+  expiresAt          DateTime
+
+  // Relations
+  evidence           EvidenceArtifact[]
+
+  @@index([cacheKey])
+  @@index([status])
+}
+
+model EvidenceArtifact {
+  id           String    @id @default(uuid())
+  jobId        String
+  job          LookupJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  type         String    // assessor | recorder | geocode | debug
+  step         String    // search | detail | parse
+  contentType  String    // text/html | image/png | application/json
+  sourceUrl    String?
+  artifactPath String?   // local file path for HTML/screenshot artifacts
+  retrievedAt  DateTime  @default(now())
+
+  @@index([jobId])
+}
